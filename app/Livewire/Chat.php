@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Models\Message;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Livewire\WithFileUploads;
+use App\Notifications\NuevaActividadNotification;
 
 #[\Livewire\Attributes\Layout('layouts.navigation')]
 class Chat extends Component
@@ -49,7 +51,6 @@ class Chat extends Component
         ]);
 
         $filePath = null;
-
         if ($this->file) {
             $filePath = $this->file->store('chat_files', 'public');
         }
@@ -60,6 +61,22 @@ class Chat extends Component
             'body' => $this->newMessage ?: null,
             'file_path' => $filePath,
         ]);
+
+        // Notificación al receptor
+        if ($this->receiverId !== Auth::id()) {
+            $receptor = User::find($this->receiverId);
+            $preview = strlen($this->newMessage) > 30 
+                ? substr($this->newMessage, 0, 30).'...'
+                : $this->newMessage;
+
+            $receptor->notify(
+                new NuevaActividadNotification(
+                    'mensaje',
+                    'te envió un mensaje: "'.$preview.'"',
+                    Auth::user()
+                )
+            );
+        }
 
         // Añadir al inicio del listado porque es el más nuevo
         $this->chatMessages->prepend($message->load('user'));
